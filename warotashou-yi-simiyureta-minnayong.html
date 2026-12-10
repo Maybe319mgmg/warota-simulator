@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>ワロタ村収益シミュレーター</title>
+    <script>
+      /* 初期テーマは端末の設定に合わせる（切り替えはページ内のボタンで） */
+      (function () {
+        var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      })();
+    </script>
+    <style>
+      :root {
+        color-scheme: light;
+        /* ライトテーマ：白＋薄ピンク */
+        --bg: #ffffff;
+        --panel: #fdf1f6;
+        --panel-2: #fae1ec;
+        --field: #ffffff;
+        --ink: #33222b;
+        --ink-strong: #241219;
+        --muted: #7a5b68;
+        --line: #f6d9e6;
+        --line-strong: #eab0ca;
+        --gold: #f19ec2;
+        --gold-bright: #cf5086;
+        --gold-deep: #e583ab;
+        --danger: #b23a24;
+        --paper: #fadce9;
+        --paper-2: #fdf0f6;
+        --paper-line: #e4a9c4;
+        --paper-ink: #33222b;
+        --paper-muted: #7a5b68;
+        --code-ink: #cf5086;
+        --card-shadow: 0 1px 4px rgba(124, 38, 84, .12);
+        --font-pop: "Yu Gothic UI", "Yu Gothic", "游ゴシック体", YuGothic, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      }
+      :root[data-theme="dark"] {
+          color-scheme: dark;
+          /* ダークテーマ：純黒＋薄ピンク */
+          --bg: #000000;
+          --panel: #111111;
+          --panel-2: #1a1a1a;
+          --field: #0a0a0a;
+          --ink: #e8e8e8;
+          --ink-strong: #ffffff;
+          --muted: #a3a3a3;
+          --line: #262626;
+          --line-strong: #404040;
+          --gold: #f2a7c3;
+          --gold-bright: #f8c9dc;
+          --gold-deep: #d88bab;
+          --danger: #e58a76;
+          --paper: #141414;
+          --paper-2: #1d1d1d;
+          --paper-line: #333333;
+          --paper-ink: #f0f0f0;
+          --paper-muted: #a8a8a8;
+          --code-ink: #f6c3d8;
+          --card-shadow: none;
+      }
+      /* ダークテーマのみ：結果パネル内の固定色を暗い紙面に合わせて差し替え */
+      :root[data-theme="dark"] .summary .step-badge { border-color: var(--gold); color: var(--gold-bright); }
+      :root[data-theme="dark"] .b-row.bonus .v { color: var(--gold-bright); }
+      :root[data-theme="dark"] .btn-add,
+      :root[data-theme="dark"] .btn-gold { background: rgba(242, 167, 195, .10); }
+      /* ライトテーマのみ：共用ルール内の色を薄ピンクに差し替え */
+      :root[data-theme="light"] .btn-add,
+      :root[data-theme="light"] .btn-gold { background: rgba(241, 158, 194, .16); }
+      :root[data-theme="light"] .summary .step-badge { border-color: #e583ab; color: #cf5086; }
+      :root[data-theme="light"] .b-row.bonus .v { color: #cf5086; }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font-pop);
+        font-size: 16px;
+        line-height: 1.5;
+      }
+      .wrap { max-width: 590px; margin: 0 auto; padding: 8px 10px 20px; }
+
+      /* ---------- header ---------- */
+      .banner {
+        padding: 4px 2px 7px;
+        border-bottom: 2px solid var(--gold-deep);
+      }
+      .banner-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+      .banner-tools { display: flex; align-items: flex-start; gap: 10px; flex: none; }
+      .theme-toggle {
+        display: inline-flex; align-items: center; gap: 6px;
+        min-height: 28px; padding: 3px 9px;
+        font-size: 13.5px;
+        background: var(--panel);
+        border: 1px solid var(--line-strong);
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .theme-toggle .tt-ico { font-size: 15px; line-height: 1; }
+      .theme-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+      .banner h1 {
+        margin: 0;
+        font-family: var(--font-pop);
+        font-weight: 800;
+        font-size: clamp(23px, 4vw, 30px);
+        letter-spacing: .05em;
+        line-height: 1.3;
+        color: var(--ink-strong);
+      }
+
+      /* ---------- layout ---------- */
+      .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 10px; }
+      .col { display: grid; gap: 10px; min-width: 0; }
+
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-top: 3px solid var(--gold-deep);
+        border-radius: 3px;
+        padding: 11px 12px;
+        box-shadow: var(--card-shadow);
+      }
+      .card h2 {
+        margin: 0 0 6px;
+        font-family: var(--font-pop);
+        font-size: 17.5px;
+        font-weight: 700;
+        letter-spacing: .03em;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        color: var(--ink-strong);
+      }
+      .step-badge {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 24px; height: 24px;
+        border: 1px solid var(--gold);
+        border-radius: 2px;
+        background: transparent;
+        color: var(--gold-bright);
+        font-family: var(--font-pop);
+        font-weight: 700;
+        font-size: 14px; line-height: 1;
+        flex: none;
+      }
+      .card h2 .sub { font-family: var(--font-pop); font-size: 12.5px; font-weight: 500; color: var(--muted); }
+
+      /* ---------- inputs ---------- */
+      label.lbl { display: block; font-size: 12.5px; font-weight: 700; color: var(--muted); margin-bottom: 2px; line-height: 1.35; }
+      .hint { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+      input[type="number"], select {
+        width: 100%;
+        min-height: 34px;
+        padding: 4px 7px;
+        font: inherit;
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--ink-strong);
+        background: var(--field);
+        border: 1px solid var(--line-strong);
+        border-radius: 3px;
+      }
+      input[type="number"]:focus, select:focus, input[type="range"]:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 1px;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+        min-height: 30px;
+        border-radius: 3px;
+        border: 1px solid var(--line-strong);
+        background: transparent;
+        color: var(--ink);
+        font-weight: 700;
+        padding: 4px 10px;
+      }
+      button:hover { border-color: var(--gold); color: var(--gold-bright); }
+      .btn-add { border-color: var(--gold-deep); color: var(--gold-bright); background: rgba(217, 171, 74, .08); }
+      .btn-gold { border-color: var(--gold-deep); color: var(--gold-bright); background: rgba(217, 171, 74, .08); }
+
+      /* phase */
+      .phase-flex { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+      .phase-big {
+        font-family: var(--font-pop);
+        font-weight: 700;
+        font-size: 28px;
+        line-height: 1.1;
+        min-width: 124px;
+        color: var(--gold-bright);
+      }
+      .phase-controls { flex: 1 1 260px; display: grid; gap: 2px; }
+      input[type="range"] { width: 100%; min-height: 24px; accent-color: var(--gold); }
+      .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: -4px; }
+
+      /* rows */
+      .rows { display: grid; gap: 6px; }
+      .row {
+        display: grid;
+        grid-template-columns: 80px 70px 100px 1fr 32px;
+        gap: 6px;
+        align-items: start;
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        padding: 8px;
+      }
+      .row .meta { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .hat-check {
+        display: inline-flex; align-items: center; gap: 8px;
+        min-height: 28px; padding: 1px;
+        font-size: 14px; font-weight: 700; cursor: pointer;
+      }
+      .hat-check input { width: 20px; height: 20px; accent-color: var(--gold); }
+      .mastery-wrap { display: none; align-items: end; gap: 6px; }
+      .mastery-wrap.on { display: flex; }
+      .mastery-wrap select { width: 110px; min-height: 30px; font-size: 14px; }
+      .row-rev {
+        grid-column: 1 / -1;
+        display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+        border-top: 1px dashed var(--line-strong);
+        padding-top: 4px;
+        font-size: 13px; color: var(--muted);
+      }
+      .row-rev .amt {
+        font-size: 19px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--ink-strong); white-space: nowrap;
+      }
+      .row-rev .per { font-size: 12.5px; }
+      .del {
+        width: 32px; height: 34px; padding: 0;
+        font-size: 18px; line-height: 1; color: var(--danger);
+        align-self: start;
+      }
+      .row-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+      .sect-total {
+        display: flex; justify-content: space-between; align-items: baseline;
+        margin-top: 7px; padding-top: 6px; border-top: 2px solid var(--gold-deep);
+        font-weight: 700;
+        font-size: 15.5px;
+      }
+      .sect-total .amt { font-family: var(--font-pop); font-weight: 800; font-size: 20px; white-space: nowrap; color: var(--gold-bright); }
+
+      /* misc inputs */
+      .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .church-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .church-result {
+        display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+        margin-top: 7px; padding: 6px 10px;
+        background: var(--panel-2); border: 1px solid var(--line); border-radius: 3px; font-weight: 700;
+        font-size: 15.5px;
+      }
+      .church-result .amt { font-family: var(--font-pop); font-weight: 800; font-size: 24px; color: var(--gold-bright); white-space: nowrap; }
+      .note { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+
+
+      /* ---------- summary ---------- */
+      .summary {
+        padding: 0; overflow: hidden;
+        background: var(--paper);
+        color: var(--paper-ink);
+        border: 1px solid var(--paper-line);
+        border-top: 3px solid var(--gold-deep);
+      }
+      .summary .inner { padding: 11px 12px; }
+      .summary h2 { margin: 0 0 4px; color: var(--paper-ink); }
+      .summary .step-badge { border-color: #8a6d2f; color: #7c5f14; }
+      .summary .lbl { color: var(--paper-muted); }
+      .summary .hint { color: var(--paper-muted); }
+      .breakdown { display: grid; }
+      .b-row {
+        display: flex; justify-content: space-between; align-items: baseline; gap: 4px;
+        padding: 3.5px 0; font-size: 15px;
+      }
+      .b-row .k { color: var(--paper-muted); flex: 1 1 auto; min-width: 0; }
+      .b-row .v { font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--paper-ink); }
+      .b-row.base { border-top: 1px solid var(--paper-line); margin-top: 2px; padding-top: 5px; }
+      .b-row.base .k { color: var(--paper-ink); font-weight: 700; }
+      .b-row.bonus .v { color: #8a5a10; }
+      .total-box {
+        border-top: 2px solid var(--gold-deep);
+        padding: 6px 12px 8px;
+        display: flex; justify-content: space-between; align-items: baseline; gap: 4px;
+        font-size: 15px;
+      }
+      .total-box .t-lbl { font-weight: 700; color: var(--paper-ink); flex: 1 1 auto; min-width: 0; }
+      .total-box .t-amt {
+        font-weight: 900;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        color: var(--paper-ink);
+      }
+      .total-box .t-amt.pulse { animation: total-pulse .45s ease-out; }
+      @keyframes total-pulse {
+        0% { color: var(--gold-bright); }
+        100% { color: var(--paper-ink); }
+      }
+      @media (prefers-reduced-motion: reduce) { .total-box .t-amt.pulse { animation: none; } }
+
+      /* formulas */
+      .formulas { margin-top: 10px; }
+      .formulas h2 { margin-bottom: 4px; }
+      .f-list { display: grid; gap: 0; font-size: 14px; }
+      .f-item { padding: 7px 2px; border-bottom: 1px solid var(--line); }
+      .f-item:first-child { padding-top: 2px; }
+      .f-item:last-child { border-bottom: none; padding-bottom: 2px; }
+      .f-item .fname { font-family: var(--font-pop); font-weight: 700; font-size: 15.5px; margin-bottom: 3px; color: var(--gold-bright); }
+      .f-item code {
+        font-family: ui-monospace, "SF Mono", Menlo, monospace;
+        font-size: 13px;
+        background: var(--field);
+        color: var(--code-ink);
+        padding: 1px 6px; border-radius: 3px;
+        word-break: break-all;
+      }
+      .f-item p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+      table.mult { border-collapse: collapse; margin-top: 5px; font-size: 13.5px; }
+      table.mult th, table.mult td { border: 1px solid var(--line-strong); padding: 3px 10px; text-align: center; }
+      table.mult th { background: var(--panel-2); font-weight: 700; }
+
+      /* footer */
+      footer.site {
+        margin-top: 10px;
+        font-size: 13px; color: var(--muted);
+        border-top: 1px solid var(--line-strong);
+        padding: 8px 2px 0;
+      }
+      footer.site p { margin: 0 0 3px; }
+      footer.site p:last-child { margin-bottom: 0; }
+      footer.site b { color: var(--ink); }
+
+      @media (max-width: 560px) {
+        .card { padding: 10px; }
+        .summary .inner { padding: 10px; }
+        .total-box { padding: 6px 10px 8px; }
+        .row { grid-template-columns: 1fr 1fr 32px; }
+        .row .f-sec { grid-column: 1 / 3; }
+        .row .del { grid-row: 1; grid-column: 3; }
+        .grid2, .church-grid { grid-template-columns: 1fr; }
+        .phase-big { font-size: 26px; min-width: 0; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="banner">
+        <div class="banner-top">
+          <div></div>
+          <div class="banner-tools">
+            <button type="button" class="theme-toggle" id="themeToggle" aria-label="ダークモードとライトモードを切り替える"><span class="tt-ico" aria-hidden="true">🌙</span><span class="tt-label">ダーク</span></button>
+          </div>
+        </div>
+        <h1>ワロタ村収益シミュレーター</h1>
+      </header>
+
+      <div class="layout">
+        <div class="col">
+
+          <!-- Step 1: Shops -->
+          <section class="card" aria-labelledby="h-shop">
+            <h2 id="h-shop"><span class="step-badge">1</span>お店（商店）を入れる</h2>
+            <div class="rows" id="shopRows"></div>
+            <div class="row-actions">
+              <button type="button" class="btn-add" id="addShop">＋ 行を追加</button>
+            </div>
+            <div class="sect-total"><span>お店の収入 合計</span><span class="amt" id="shopTotal">¥0</span></div>
+          </section>
+
+          <!-- Step 2: Inns -->
+          <section class="card" aria-labelledby="h-inn">
+            <h2 id="h-inn"><span class="step-badge">2</span>宿屋を入れる</h2>
+            <div class="rows" id="innRows"></div>
+            <div class="row-actions">
+              <button type="button" class="btn-add" id="addInn">＋ 宿屋の行を追加</button>
+            </div>
+            <div class="sect-total"><span>宿屋の収入 合計</span><span class="amt" id="innTotal">¥0</span></div>
+          </section>
+
+          <!-- Step 3: Church -->
+          <section class="card" aria-labelledby="h-church">
+            <h2 id="h-church"><span class="step-badge">3</span>教会のお布施を入れる</h2>
+            <div>
+              <label class="lbl" for="church">お布施の金額（円）</label>
+              <input type="number" id="church" min="0" step="1" value="0" inputmode="numeric" />
+            </div>
+          </section>
+
+          <!-- Step 4: Phase -->
+          <section class="card" aria-labelledby="h-phase">
+            <h2 id="h-phase"><span class="step-badge">4</span>魔王フェイズ</h2>
+            <div class="phase-flex">
+              <div class="phase-big"><span id="phaseName">EX9</span></div>
+              <div class="phase-controls">
+                <input type="range" id="phaseRange" min="0" max="12" step="1" value="12" aria-label="魔王フェイズ（スライダー）" />
+                <div class="ticks"><span>フェーズⅠ</span><span>フェーズⅣ</span><span>EX3</span><span>EX6</span><span>EX9</span></div>
+              </div>
+            </div>
+          </section>
+
+        <!-- Step 5: Summary -->
+        <aside class="card summary" aria-labelledby="h-sum">
+          <div class="inner">
+            <h2 id="h-sum"><span class="step-badge">5</span>結果：1日の収入</h2>
+            <div class="breakdown">
+              <div class="b-row"><span class="k">お店の収入</span><span class="v" id="bShop">¥0</span></div>
+              <div class="b-row"><span class="k">宿屋の収入</span><span class="v" id="bInn">¥0</span></div>
+              <div class="b-row"><span class="k">教会のお布施</span><span class="v" id="bChurch">¥0</span></div>
+              <div class="b-row base"><span class="k">フェイズ補正のもとになる収益</span><span class="v" id="bBase">¥0</span></div>
+              <div class="b-row bonus"><span class="k">フェイズ収入補正（<span id="bPhase">EX9</span>）</span><span class="v" id="bBonus">＋¥0</span></div>
+            </div>
+          </div>
+          <div class="total-box">
+            <span class="t-lbl">1日の合計収入</span>
+            <span class="t-amt" id="grandTotal">¥0</span>
+          </div>
+        </aside>
+        </div>
+      </div>
+
+      <!-- Formulas -->
+      <section class="card formulas" aria-labelledby="h-formula">
+        <h2 id="h-formula">計算のしくみ</h2>
+        <div class="f-list">
+          <div class="f-item">
+            <div class="fname">お店・宿屋（1軒あたり）</div>
+            <code>収入 ＝ 営業時間（秒数）÷600 × 50 × Lv²（端数切り捨て）</code>
+            <p>普段は1日ごとにリセットされますが、日付が変わる瞬間にダンジョンや家の中にいると、リセットされずに、営業時間が600秒を超えてたまったままになるバグがあります。そのときは『営業時間』に600より大きい数字を入れてください。</p>
+          </div>
+          <div class="f-item">
+            <div class="fname">商人帽子のボーナス（お店のみ）</div>
+            <table class="mult">
+              <tr><th>マスタリーLv</th><th>0</th><th>1</th><th>2</th><th>3 (MAX)</th></tr>
+              <tr><th>倍率</th><td>×1.075</td><td>×1.15</td><td>×1.225</td><td>×1.3</td></tr>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <footer class="site">
+        <p><b>このツールについて：</b>これはファンが作った<b>非公式のファンメイドツール</b>です。ゲーム公式とは関係ありません。なお、計算式はゲームのアップデートで変わる可能性があります。</p>
+      </footer>
+    </div>
+
+    <script>
+      (function () {
+        var PHASE_NAMES = ['フェーズⅠ', 'フェーズⅡ', 'フェーズⅢ', 'フェーズⅣ', 'EX1', 'EX2', 'EX3', 'EX4', 'EX5', 'EX6', 'EX7', 'EX8', 'EX9'];
+        var shopRowsEl = document.getElementById('shopRows');
+        var innRowsEl = document.getElementById('innRows');
+        var lastTotal = null;
+
+        function yen(n) { return '¥' + Math.round(n).toLocaleString('ja-JP'); }
+        function num(el, fallback) {
+          var v = parseFloat(el.value);
+          return isFinite(v) ? v : (fallback || 0);
+        }
+        function clampInt(v, min, max) {
+          v = Math.floor(v);
+          if (v < min) v = min;
+          if (v > max) v = max;
+          return v;
+        }
+
+        /* ---------- row builders ---------- */
+        function fieldHtml(cls, label, hint, attrs) {
+          return '<div class="' + cls + '"><label class="lbl">' + label + '</label>' +
+            '<input type="number" ' + attrs + ' />' +
+            (hint ? '<p class="hint">' + hint + '</p>' : '') + '</div>';
+        }
+
+        function makeShopRow(d) {
+          d = d || {};
+          var row = document.createElement('div');
+          row.className = 'row shop-row';
+          row.innerHTML =
+            fieldHtml('f-lv', 'レベル', '', 'class="in-lv" min="1" max="999" step="1" inputmode="numeric" value="' + (d.lv != null ? d.lv : 10) + '"') +
+            fieldHtml('f-cnt', '店数', '', 'class="in-cnt" min="0" step="1" inputmode="numeric" value="' + (d.cnt != null ? d.cnt : 1) + '"') +
+            fieldHtml('f-sec', '営業時間（秒数）', '1日600', 'class="in-sec" min="0" step="1" inputmode="numeric" value="' + (d.sec != null ? d.sec : 600) + '"') +
+            '<button type="button" class="del" aria-label="このお店の行を削除">×</button>' +
+            '<div class="meta">' +
+              '<label class="hat-check"><input type="checkbox" class="in-hat"' + (d.hat ? ' checked' : '') + ' /> 商人</label>' +
+              '<span class="mastery-wrap"><label class="lbl" style="margin:0;">帽子のマスタリーLv</label>' +
+                '<select class="in-mastery">' +
+                  '<option value="0"' + (d.mastery === 0 ? ' selected' : '') + '>Lv0</option>' +
+                  '<option value="1"' + (d.mastery === 1 ? ' selected' : '') + '>Lv1</option>' +
+                  '<option value="2"' + (d.mastery === 2 ? ' selected' : '') + '>Lv2</option>' +
+                  '<option value="3"' + (d.mastery === 3 || d.mastery == null ? ' selected' : '') + '>Lv3 (MAX)</option>' +
+                '</select></span>' +
+            '</div>' +
+            '<div class="row-rev"><span class="per"></span><span class="amt">¥0</span></div>';
+          shopRowsEl.appendChild(row);
+          return row;
+        }
+
+        function makeInnRow(d) {
+          d = d || {};
+          var row = document.createElement('div');
+          row.className = 'row inn-row';
+          row.innerHTML =
+            fieldHtml('f-lv', 'レベル', '', 'class="in-lv" min="1" max="999" step="1" inputmode="numeric" value="' + (d.lv != null ? d.lv : 1) + '"') +
+            fieldHtml('f-cnt', '軒数', '', 'class="in-cnt" min="0" step="1" inputmode="numeric" value="' + (d.cnt != null ? d.cnt : 1) + '"') +
+            fieldHtml('f-sec', '営業時間（秒数）', '1日600', 'class="in-sec" min="0" step="1" inputmode="numeric" value="' + (d.sec != null ? d.sec : 600) + '"') +
+            '<button type="button" class="del" aria-label="この宿屋の行を削除">×</button>' +
+            '<div class="row-rev"><span class="per"></span><span class="amt">¥0</span></div>';
+          innRowsEl.appendChild(row);
+          return row;
+        }
+
+        /* ---------- per-unit revenue ----------
+           お店・宿屋1軒の収入 = (int)(営業時間（秒数）÷ 600 × 50 × Lv²)
+           入力された秒数をそのまま使い、整数演算で floor(秒数 × Lv² / 12) と等しい */
+        function unitRevenue(lv, seconds) {
+          if (lv <= 0 || seconds <= 0) return 0;
+          var stored = Math.round(seconds);
+          return Math.floor(stored * lv * lv / 12);
+        }
+        function hatApply(value, mastery) {
+          var mult = 1000 + 75 * (mastery + 1);
+          return Math.floor(value * mult / 1000);
+        }
+
+        function readRow(row, isShop) {
+          var lv = clampInt(num(row.querySelector('.in-lv'), 0), 0, 999);
+          var cnt = Math.max(0, Math.floor(num(row.querySelector('.in-cnt'), 0)));
+          var seconds = Math.max(0, num(row.querySelector('.in-sec'), 0));
+          var unit = unitRevenue(lv, seconds);
+          var unitShown = unit;
+          var hat = false, mastery = 3;
+          if (isShop) {
+            hat = row.querySelector('.in-hat').checked;
+            mastery = parseInt(row.querySelector('.in-mastery').value, 10) || 0;
+            if (hat) unitShown = hatApply(unit, mastery);
+          }
+          var total = unitShown * cnt;
+
+          var per = row.querySelector('.per');
+          per.textContent = '1軒あたり ' + yen(unitShown) + (isShop && hat ? '（帽子ボーナス込み）' : '') + ' × ' + cnt + '軒';
+          row.querySelector('.amt').textContent = yen(total);
+          if (isShop) {
+            var wrap = row.querySelector('.mastery-wrap');
+            wrap.classList.toggle('on', hat);
+          }
+          return total;
+        }
+
+        function recalc() {
+          var shopTotal = 0, innTotal = 0;
+          var sRows = shopRowsEl.querySelectorAll('.shop-row');
+          for (var i = 0; i < sRows.length; i++) shopTotal += readRow(sRows[i], true);
+          var iRows = innRowsEl.querySelectorAll('.inn-row');
+          for (var j = 0; j < iRows.length; j++) innTotal += readRow(iRows[j], false);
+
+          var phase = clampInt(num(document.getElementById('phaseRange'), 12), 0, 12);
+          var church = Math.max(0, Math.floor(num(document.getElementById('church'), 0)));
+          /* 倍率 = 1 + 0.2×フェイズ を (10 + 2×フェイズ)/10 の整数演算で再現 */
+          var base = shopTotal + innTotal + church;
+          var bonus = Math.floor(base * (10 + 2 * phase) / 10) - base;
+          var total = base + bonus;
+
+          document.getElementById('phaseName').textContent = PHASE_NAMES[phase];
+
+          document.getElementById('shopTotal').textContent = yen(shopTotal);
+          document.getElementById('innTotal').textContent = yen(innTotal);
+          document.getElementById('bShop').textContent = yen(shopTotal);
+          document.getElementById('bInn').textContent = yen(innTotal);
+          document.getElementById('bChurch').textContent = yen(church);
+          document.getElementById('bBase').textContent = yen(base);
+          document.getElementById('bPhase').textContent = PHASE_NAMES[phase];
+          document.getElementById('bBonus').textContent = '＋' + yen(bonus);
+          var gtEl = document.getElementById('grandTotal');
+          gtEl.textContent = yen(total);
+
+          /* 合計が切り替わった瞬間だけ一瞬色づける */
+          if (lastTotal !== null && lastTotal !== total) {
+            gtEl.classList.remove('pulse');
+            void gtEl.offsetWidth;
+            gtEl.classList.add('pulse');
+          }
+          lastTotal = total;
+
+        }
+
+        /* ---------- events ---------- */
+        document.addEventListener('input', recalc);
+        document.addEventListener('change', recalc);
+        document.addEventListener('click', function (e) {
+          var del = e.target.closest ? e.target.closest('.del') : null;
+          if (del) {
+            var row = del.closest('.row');
+            if (row) row.parentNode.removeChild(row);
+            recalc();
+          }
+        });
+        document.getElementById('addShop').addEventListener('click', function () {
+          makeShopRow({ lv: 10, cnt: 1, sec: 600 });
+          recalc();
+        });
+        document.getElementById('addInn').addEventListener('click', function () {
+          makeInnRow({ lv: 1, cnt: 1, sec: 600 });
+          recalc();
+        });
+
+        /* ---------- テーマ切り替え（ライト／ダーク） ---------- */
+        var themeToggleEl = document.getElementById('themeToggle');
+        var themeManual = false;
+        function syncThemeToggle() {
+          var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+          themeToggleEl.querySelector('.tt-ico').textContent = dark ? '☀️' : '🌙';
+          themeToggleEl.querySelector('.tt-label').textContent = dark ? 'ライト' : 'ダーク';
+        }
+        themeToggleEl.addEventListener('click', function () {
+          themeManual = true;
+          var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+          document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+          syncThemeToggle();
+        });
+        if (window.matchMedia) {
+          var mq = window.matchMedia('(prefers-color-scheme: dark)');
+          var onMqChange = function (e) {
+            if (!themeManual) {
+              document.documentElement.setAttribute('data-theme', e.matches ? 'dark' : 'light');
+              syncThemeToggle();
+            }
+          };
+          if (mq.addEventListener) mq.addEventListener('change', onMqChange);
+          else if (mq.addListener) mq.addListener(onMqChange);
+        }
+        syncThemeToggle();
+
+        /* ---------- initial state ---------- */
+        makeShopRow({ lv: 10, cnt: 3, sec: 600 });
+        makeInnRow({ lv: 1, cnt: 1, sec: 600 });
+        recalc();
+      })();
+    </script>
+  </body>
+</html>
